@@ -72,6 +72,9 @@ h1 { font-size: 1.15rem; margin-bottom: 10px; }
 .item.done .tick::after { content: "✓"; }
 .item .name { flex: 1; min-width: 0; }
 .item.done .name { text-decoration: line-through; color: var(--done); }
+.item.zero .name { text-decoration: line-through; color: var(--done); }
+.item.zero .tick { opacity: .4; }
+.item.zero .qty-stepper button { opacity: .5; }
 .qty-stepper { display: flex; align-items: center; gap: 6px; flex: none; }
 .qty-stepper button {
   width: 24px; height: 24px; border-radius: 6px; border: 1px solid var(--line);
@@ -103,6 +106,13 @@ h1 { font-size: 1.15rem; margin-bottom: 10px; }
   border: 1px solid var(--line); background: var(--card); color: var(--muted); cursor: pointer;
 }
 .footer button:hover { color: var(--danger); border-color: var(--danger); }
+.fb { display: block; text-align: center; margin: 0 0 16px; }
+.fb a {
+  font-size: .78rem; color: var(--muted); text-decoration: none;
+  border: 1px solid var(--line); padding: 8px 16px;
+  border-radius: 999px; display: inline-block; background: var(--card);
+}
+.fb a:hover { color: var(--accent); border-color: var(--accent); }
 .hide { display: none; }
 </style>
 </head>
@@ -137,7 +147,10 @@ h1 { font-size: 1.15rem; margin-bottom: 10px; }
 
 <div id="lists"></div>
 
-<div class="footer"><button id="reset">Start new trip</button></div>
+<div class="footer">
+  <button id="reset">Start new trip</button>
+  <div class="fb" style="margin-top:12px"><a href="https://docs.google.com/forms/d/e/1FAIpQLSeJ4P2Ch76kIHVl6KZBA1MNx8pil4kZ32nLrQDQLr8oKQllVg/viewform?usp=pp_url&entry.267710623=trip-checklist" target="_blank" rel="noopener">Send feedback</a></div>
+</div>
 
 <script>
 "use strict";
@@ -382,7 +395,7 @@ function renderLists() {
 
 function itemRow(it) {
   var row = document.createElement("div");
-  row.className = "item" + (state.done[it.id] ? " done" : "");
+  row.className = "item" + (state.done[it.id] ? " done" : "") + (it.qty === 0 ? " zero" : "");
   var tick = document.createElement("div"); tick.className = "tick";
   var name = document.createElement("div"); name.className = "name"; name.textContent = it.name;
   row.appendChild(tick); row.appendChild(name);
@@ -392,10 +405,13 @@ function itemRow(it) {
   var plus = document.createElement("button"); plus.textContent = "+"; plus.title = "More";
   function bump(delta) {
     var cur = state.qty[it.id] != null ? state.qty[it.id] : it.qty;
-    var next = Math.max(1, (cur || 1) + delta);
+    var next = Math.max(0, (cur || 0) + delta);
     state.qty[it.id] = next;
+    if (next === 0) { delete state.done[it.id]; row.classList.remove("done"); } // not bringing ≠ brought
     n.textContent = next;
+    row.classList.toggle("zero", next === 0);
     save();
+    renderProgress(visibleItems());
   }
   minus.addEventListener("click", function (e) { e.stopPropagation(); bump(-1); });
   plus.addEventListener("click", function (e) { e.stopPropagation(); bump(1); });
@@ -412,6 +428,8 @@ function itemRow(it) {
     row.appendChild(del);
   }
   row.addEventListener("click", function () {
+    var curQty = state.qty[it.id] != null ? state.qty[it.id] : it.qty;
+    if (curQty === 0) return; // can't pack something you're not bringing
     if (state.done[it.id]) delete state.done[it.id]; else state.done[it.id] = true;
     save(); renderLists();
   });
@@ -436,8 +454,9 @@ function addRow(cat) {
 }
 
 function renderProgress(items) {
-  var total = items.length, done = 0;
-  items.forEach(function (it) { if (state.done[it.id]) done++; });
+  var counted = items.filter(function (it) { return it.qty > 0; });
+  var total = counted.length, done = 0;
+  counted.forEach(function (it) { if (state.done[it.id]) done++; });
   document.getElementById("progress-fill").style.width = (total ? (done / total * 100) : 0) + "%";
   document.getElementById("progress-text").textContent = done + "/" + total;
 }
