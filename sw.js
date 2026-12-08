@@ -1,5 +1,5 @@
 /* Trip Checklist service worker — offline shell */
-var CACHE = "trip-checklist-v1";
+var CACHE = "trip-checklist-v2";
 var ASSETS = ["./", "./index.html", "./manifest.json", "./icons/icon-192.png", "./icons/icon-512.png"];
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(ASSETS); }).then(function () { return self.skipWaiting(); }));
