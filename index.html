@@ -314,12 +314,14 @@ function renderChips() {
     toggleIn("purpose", v); render();
   });
   makeChips("chips-gender", GENDER, [state.gender], function (v) {
-    state.gender = v; save(); renderChips(); renderLists();
+    state.gender = v; save(); render();
   });
   makeChips("chips-activity", ACTIVITIES, state.activities, function (v) {
     toggleIn("activities", v); render();
   });
 }
+
+function render() { renderChips(); renderLists(); }
 
 function toggleIn(key, v) {
   var arr = state[key];
