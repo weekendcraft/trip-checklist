@@ -72,7 +72,13 @@ h1 { font-size: 1.15rem; margin-bottom: 10px; }
 .item.done .tick::after { content: "✓"; }
 .item .name { flex: 1; min-width: 0; }
 .item.done .name { text-decoration: line-through; color: var(--done); }
-.item .qty { color: var(--muted); font-size: .85rem; font-variant-numeric: tabular-nums; }
+.qty-stepper { display: flex; align-items: center; gap: 6px; flex: none; }
+.qty-stepper button {
+  width: 24px; height: 24px; border-radius: 6px; border: 1px solid var(--line);
+  background: var(--card); color: var(--ink); font-size: .9rem; cursor: pointer; line-height: 1;
+}
+.qty-stepper button:hover { border-color: var(--accent); color: var(--accent); }
+.qty-stepper .n { min-width: 16px; text-align: center; font-size: .85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .item .del {
   flex: none; width: 26px; height: 26px; border: none; background: none;
   color: var(--muted); cursor: pointer; font-size: 1rem; border-radius: 6px; line-height: 1;
@@ -273,7 +279,7 @@ var LABELS = {
 var CAT_ORDER = ["never", "docs", "business", "formal", "swim", "beach", "gym", "hike", "ski", "cook", "photo", "clothes", "toiletries", "tech", "meds"];
 
 /* ---------- state ---------- */
-var state = { nights: 3, purpose: ["leisure"], gender: "m", activities: [], done: {}, custom: [] };
+var state = { nights: 3, purpose: ["leisure"], gender: "m", activities: [], done: {}, qty: {}, custom: [] };
 
 function save() { try { localStorage.setItem(LS, JSON.stringify(state)); } catch (e) {} }
 function load() {
@@ -281,7 +287,12 @@ function load() {
     var raw = localStorage.getItem(LS);
     if (raw) {
       var p = JSON.parse(raw);
-      if (p && p.nights) { state = p; if (!state.custom) state.custom = []; if (!state.done) state.done = {}; }
+      if (p && p.nights) {
+        state = p;
+        if (!state.custom) state.custom = [];
+        if (!state.done) state.done = {};
+        if (!state.qty) state.qty = {};
+      }
     }
   } catch (e) {}
 }
@@ -336,7 +347,8 @@ function visibleItems() {
   var out = [];
   LIB.forEach(function (it) {
     if (it.when && !it.when(s)) return;
-    var qty = (typeof it.qty === "function") ? it.qty(s) : it.qty;
+    var auto = (typeof it.qty === "function") ? it.qty(s) : it.qty;
+    var qty = (state.qty[it.id] != null) ? state.qty[it.id] : (auto || 1);
     out.push({ id: it.id, cat: it.cat, name: it.name, qty: qty });
   });
   state.custom.forEach(function (c) {
@@ -374,10 +386,21 @@ function itemRow(it) {
   var tick = document.createElement("div"); tick.className = "tick";
   var name = document.createElement("div"); name.className = "name"; name.textContent = it.name;
   row.appendChild(tick); row.appendChild(name);
-  if (it.qty && it.qty > 1) {
-    var q = document.createElement("div"); q.className = "qty"; q.textContent = "×" + it.qty;
-    row.appendChild(q);
+  var stepper = document.createElement("div"); stepper.className = "qty-stepper";
+  var minus = document.createElement("button"); minus.textContent = "−"; minus.title = "Fewer";
+  var n = document.createElement("span"); n.className = "n"; n.textContent = it.qty;
+  var plus = document.createElement("button"); plus.textContent = "+"; plus.title = "More";
+  function bump(delta) {
+    var cur = state.qty[it.id] != null ? state.qty[it.id] : it.qty;
+    var next = Math.max(1, (cur || 1) + delta);
+    state.qty[it.id] = next;
+    n.textContent = next;
+    save();
   }
+  minus.addEventListener("click", function (e) { e.stopPropagation(); bump(-1); });
+  plus.addEventListener("click", function (e) { e.stopPropagation(); bump(1); });
+  stepper.appendChild(minus); stepper.appendChild(n); stepper.appendChild(plus);
+  row.appendChild(stepper);
   if (it.custom) {
     var del = document.createElement("button"); del.className = "del"; del.textContent = "×";
     del.title = "Remove";
@@ -429,7 +452,7 @@ function setNights(n) {
 /* ---------- reset ---------- */
 document.getElementById("reset").addEventListener("click", function () {
   if (!confirm("Start a new trip? This clears all ticks and setup.")) return;
-  state = { nights: 3, purpose: ["leisure"], gender: state.gender, activities: [], done: {}, custom: [] };
+  state = { nights: 3, purpose: ["leisure"], gender: state.gender, activities: [], done: {}, qty: {}, custom: [] };
   save(); init();
 });
 
