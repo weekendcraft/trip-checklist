@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Trip Checklist</title>
+<script defer src="https://stats.kosasih.xyz/script.js" data-website-id="89cf91a1-c34b-44b4-9c60-0675780d56dc"></script>
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <style>
 :root {
@@ -350,8 +351,10 @@ function render() { renderChips(); renderLists(); }
 function toggleIn(key, v) {
   var arr = state[key];
   var i = arr.indexOf(v);
-  if (i >= 0) arr.splice(i, 1); else arr.push(v);
+  var on = i < 0;
+  if (on) arr.push(v); else arr.splice(i, 1);
   save();
+  if (typeof umami !== "undefined") umami.track("toggle-section", { section: v, on: on });
 }
 
 /* ---------- list rendering ---------- */
@@ -446,6 +449,7 @@ function addRow(cat) {
     if (!v) return;
     state.custom.push({ id: "c" + Date.now(), cat: cat, name: v, custom: true });
     save(); renderLists();
+    if (typeof umami !== "undefined") umami.track("item-add", { cat: cat });
   }
   btn.addEventListener("click", add);
   inp.addEventListener("keydown", function (e) { if (e.key === "Enter") add(); });
@@ -473,6 +477,7 @@ document.getElementById("reset").addEventListener("click", function () {
   if (!confirm("Start a new trip? This clears all ticks and setup.")) return;
   state = { nights: 3, purpose: ["leisure"], gender: state.gender, activities: [], done: {}, qty: {}, custom: [] };
   save(); init();
+  if (typeof umami !== "undefined") umami.track("trip-reset");
 });
 
 document.getElementById("nights-minus").addEventListener("click", function () { setNights(state.nights - 1); });
