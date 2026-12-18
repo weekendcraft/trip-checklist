@@ -1,0 +1,15 @@
+{
+  "id": "./",
+  "name": "Trip Checklist",
+  "short_name": "Trip Checklist",
+  "description": "Plan what to pack and track what’s left, even offline.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f7f5",
+  "theme_color": "#f4f7f5",
+  "icons": [
+    {"src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}

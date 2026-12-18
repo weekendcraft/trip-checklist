@@ -1,29 +1,37 @@
-/* Trip Checklist service worker — offline shell */
-var CACHE = "trip-checklist-v5";
-var ASSETS = ["./", "./index.html", "./manifest.json", "./icons/icon-192.png", "./icons/icon-512.png"];
-self.addEventListener("install", function (e) {
-  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(ASSETS); }).then(function () { return self.skipWaiting(); }));
+"use strict";
+
+const prefix = `trip-checklist:${self.registration.scope}:`;
+const version = `${prefix}v4`;
+const shell = new URL("./index.html", self.registration.scope).href;
+const assets = ["./index.html", "./styles.css?v=3", "./app.js?v=4", "./items.js?v=3", "./weather.js?v=3", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"]
+  .map(path => new URL(path, self.registration.scope).href);
+
+self.addEventListener("install", event => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(version);
+    await cache.addAll(assets.map(url => new Request(url, { cache: "reload", redirect: "error" })));
+    await self.skipWaiting();
+  })());
 });
-self.addEventListener("activate", function (e) {
-  e.waitUntil(caches.keys().then(function (keys) {
-    return Promise.all(keys.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); }));
-  }).then(function () { return self.clients.claim(); }));
+
+self.addEventListener("activate", event => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(key => key.startsWith(prefix) && key !== version).map(key => caches.delete(key)));
+    await self.clients.claim();
+  })());
 });
-self.addEventListener("fetch", function (e) {
-  var url = new URL(e.request.url);
-  if (e.request.method !== "GET" || url.origin !== location.origin) return;
-  var isNav = e.request.mode === "navigate" || (e.request.headers.get("accept") || "").indexOf("text/html") !== -1;
-  if (isNav) {
-    e.respondWith(fetch(e.request).then(function (resp) {
-      if (resp.ok) { var copy = resp.clone(); caches.open(CACHE).then(function (c) { c.put("./index.html", copy); c.put("./", copy); }); }
-      return resp;
-    }).catch(function () { return caches.match("./index.html", { ignoreSearch: true }); }));
-    return;
+
+self.addEventListener("fetch", event => {
+  const request = event.request;
+  if (request.method !== "GET" || !request.url.startsWith(self.registration.scope)) return;
+  if (request.mode === "navigate") {
+    const path = new URL(request.url).pathname;
+    const root = new URL(self.registration.scope).pathname;
+    if (path !== root && path !== new URL(shell).pathname) return;
+    // Keep the hosted sign-in flow online; use the saved shell when the network fails.
+    event.respondWith(fetch(request).catch(async () => (await caches.open(version)).match(shell)));
+  } else if (assets.includes(request.url)) {
+    event.respondWith((async () => (await (await caches.open(version)).match(request)) || fetch(request))());
   }
-  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then(function (hit) {
-    return hit || fetch(e.request).then(function (resp) {
-      if (resp.ok) { var copy = resp.clone(); caches.open(CACHE).then(function (c) { c.put(e.request, copy); }); }
-      return resp;
-    });
-  }));
 });
